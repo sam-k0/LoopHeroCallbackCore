@@ -25,7 +25,7 @@ double gModsButtonRef = -1.;
 
 void ShowWelcomeMessage()
 {
-    Misc::Print("Press F12 to list registered mods.", CLR_GOLD);
+    Misc::Print("Press F12 to list registered mods.", CLR_GREEN);
 }
 // Unload
 YYTKStatus PluginUnload()
@@ -200,8 +200,6 @@ DllExport YYTKStatus PluginEntry(
     };
     gModuleManagerReady = true;
 #pragma endregion
-
-    Misc::Print("Exported functions correctly. Mods can load these now.", CLR_GOLD);
 
     // set version to modded
     double gv = static_cast<double>(Binds::CallBuiltinA("variable_global_get", {"game_version"}));

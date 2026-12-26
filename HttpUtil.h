@@ -163,13 +163,13 @@ namespace Versioning
         }
         if (statusCode < 0)// error, maybe offline?
         {
-            Misc::Print(std::format("Failed to check for updates. StatusCode: {}, HttpStatus: {}", statusCode, httpStatus));
+            Misc::Print(std::format("Failed to check for updates. StatusCode: {}, HttpStatus: {}", statusCode, httpStatus), CLR_RED);
             return ShowGenericNotice();
         }
         // statuscode is 0 now
 		if (httpStatus != 200)
         {
-            Misc::Print(std::format("Failed to check for updates: Http Error: {}", httpStatus));
+            Misc::Print(std::format("Failed to check for updates: Http Error: {}", httpStatus), CLR_RED);
             return ShowGenericNotice();
         }
         // All errors are catched now
@@ -186,20 +186,19 @@ namespace Versioning
 		int remoteVersion = ParseVersionTag(tagNameStr);
         if (remoteVersion == -1)
         {
-            Misc::Print(std::format("Failed to parse version tag from response: {}", tagNameStr));
+            Misc::Print(std::format("Failed to parse version tag from response: {}", tagNameStr), CLR_RED);
             return ShowGenericNotice();
 		}
         
 		if (remoteVersion > gPluginVersion)
         {
-            Misc::Print(std::format("A new version of the plugin is available! Latest version: {}. Please check the github releases page to update!", tagNameStr));
+            Misc::Print(std::format("A new version of the plugin is available! Latest version: {}. Please check the github releases page to update!", tagNameStr), CLR_YELLOW);
             double updateinfo = static_cast<double>(Binds::CallBuiltinA("instance_create_depth", { 270.0,480.0 / 2, 0.0, (double)LHObjectEnum::o_menu_message }));
             Binds::CallBuiltinA("variable_instance_set", { updateinfo, "text_message", std::format("Mod framework successfully initialized!\n\n\nUpdate notice:\n\nA new version of Callback Core is available.\nVersion {} can be downloaded from the GitHub releases.", tagNameStr).c_str()});
             Binds::CallBuiltinA("variable_instance_set", { updateinfo, "text", "Okay" });
         }
         else
         {
-            Misc::Print(std::format("You are using the latest version of the plugin! {} superseeds {}", gPluginVersion, remoteVersion));
             return ShowGenericNotice();
         }
 		
