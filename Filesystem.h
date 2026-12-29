@@ -2,6 +2,7 @@
 
 #include <string>
 #include <direct.h>
+#include <filesystem>
 #include <iostream>
 #include <fstream>
 
@@ -20,6 +21,15 @@ std::string GetCurrentDir() // Returns EXE directory
     std::string str(s);
     //free(s);
     return str;
+}
+
+// Returns the full path to this mod's asset dir, given the plugin name
+inline std::string GetAssetDir(const std::string& modId)
+{
+    std::string assetDir = GetCurrentDir() + "\\Assets\\" + modId;
+    std::error_code ec; // no exceptions
+    std::filesystem::create_directories(assetDir, ec);
+    return assetDir + "\\";
 }
 
 bool FileExists(const std::string& name) {
