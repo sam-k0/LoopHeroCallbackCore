@@ -1,0 +1,95 @@
+name: build-and-release
+
+on:
+  push:
+    branches: ["**"]
+
+jobs:
+  build:
+    name: Build (Release x86)
+    runs-on: windows-latest
+    outputs:
+      date: ${{ steps.version.outputs.date }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+
+      - name: Set version
+        id: version
+        shell: pwsh
+        run: |
+          # The update check compares gPluginVersion with the release tag, so both need the same date.
+          $date = (Get-Date).ToUniversalTime()
+          $code = Get-Content MyPlugin.h -Raw
+          $new = $code -replace '(gPluginVersion = )\d+', "`${1}$($date.ToString('yyyyMMdd'))"
+          if ($new -notmatch "gPluginVersion = $($date.ToString('yyyyMMdd'));") { throw "gPluginVersion not found in MyPlugin.h" }
+          Set-Content MyPlugin.h $new -NoNewline
+          "date=$($date.ToString('yyyy.MM.dd'))" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Build
+        shell: cmd
+        run: |
+          msbuild LoopHeroCallbackCore.sln /nologo /m /p:Configuration=Release /p:Platform=x86
+
+      - name: Locate DLL
+        id: dll
+        shell: pwsh
+        run: |
+          # Find the freshly built DLL regardless of the exact output layout.
+          # No .dll is checked into the repo, so the newest match is ours.
+          $dll = Get-ChildItem -Path . -Recurse -Filter LoopHeroCallbackCore.dll |
+                 Sort-Object LastWriteTime -Descending |
+                 Select-Object -First 1
+          if (-not $dll) { throw "LoopHeroCallbackCore.dll not found in build output" }
+          Write-Host "Found DLL: $($dll.FullName)"
+          "path=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Upload DLL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoopHeroCallbackCore
+          path: ${{ steps.dll.outputs.path }}
+
+  release:
+    name: Create release
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        # gh needs a git repository in the working directory to resolve
+        # which repo to create the release in.
+        uses: actions/checkout@v4
+
+      - name: Download DLL artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: LoopHeroCallbackCore
+          path: release
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ github.sha }}
+          DATE: ${{ needs.build.outputs.date }}
+        run: |
+          TAG="v.${DATE}"
+          # Multiple builds per day: append -1, -2, ... until the tag is free
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            N=1
+            while gh release view "${TAG}-${N}" >/dev/null 2>&1; do
+              N=$((N+1))
+            done
+            TAG="${TAG}-${N}"
+          fi
+          gh release create "${TAG}" \
+            --target "${VERSION}" \
+            --title "Release ${DATE}" \
+            --notes "Automated build of LoopHeroCallbackCore for commit ${VERSION:0:7}" \
+            --latest \
+            "release/LoopHeroCallbackCore.dll"
