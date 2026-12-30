@@ -11,6 +11,7 @@
 #include "CallbackCoreAttribs.h"
 #include "HttpUtil.h"
 // Plugin functionality
+#include <atomic>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -22,6 +23,7 @@
 #define BUTTON_ALARM_EVENT "gml_Object_o_menu_button_Alarm_6"
 
 double gModsButtonRef = -1.;
+std::atomic<bool> gStartupPending = false;
 
 void ShowWelcomeMessage()
 {
@@ -35,11 +37,30 @@ YYTKStatus PluginUnload()
     return YYTK_OK;
 }
 
+void OnFirstEvent()
+{
+    // set version to modded
+    double gv = static_cast<double>(Binds::CallBuiltinA("variable_global_get", {"game_version"}));
+    Binds::CallBuiltinA("variable_global_set", { "game_version",std::format("{} modded", gv)});
+
+    // update check
+    Versioning::TriggerUpdateCheck("https://api.github.com/repos/sam-k0/LoopHeroCallbackCore/releases/latest", gPluginVersion, Versioning::UpdateCheckHttpCallback);
+
+    gModsButtonRef = static_cast<double>(Binds::CallBuiltinA("instance_create_depth", {531., 330., -10010., (double)LHObjectEnum::o_menu_button}));
+    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "click_event", -1. }); // delete original callback
+    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "text", "Modding Hub" });
+    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "fa_ltext", "Modding Hub" });
+}
+
 YYTKStatus ExecuteCodeCallback(YYTKCodeEvent* codeEvent, void*)
 {
     CCode* codeObj = std::get<CCode*>(codeEvent->Arguments());
     CInstance* selfInst = std::get<0>(codeEvent->Arguments());
     CInstance* otherInst = std::get<1>(codeEvent->Arguments());
+
+    if (gStartupPending.exchange(false))
+        OnFirstEvent();
+
     // If we have invalid data???
     if (!codeObj)
         return YYTK_INVALIDARG;
@@ -201,17 +222,7 @@ DllExport YYTKStatus PluginEntry(
     gModuleManagerReady = true;
 #pragma endregion
 
-    // set version to modded
-    double gv = static_cast<double>(Binds::CallBuiltinA("variable_global_get", {"game_version"}));
-    Binds::CallBuiltinA("variable_global_set", { "game_version",std::format("{} modded", gv)});
-
-    // update check
-    Versioning::TriggerUpdateCheck("https://api.github.com/repos/sam-k0/LoopHeroCallbackCore/releases/latest", gPluginVersion, Versioning::UpdateCheckHttpCallback);
-
-    gModsButtonRef = static_cast<double>(Binds::CallBuiltinA("instance_create_depth", {531., 330., -10010., (double)LHObjectEnum::o_menu_button}));
-    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "click_event", -1. }); // delete original callback
-    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "text", "Modding Hub" });
-    Binds::CallBuiltinA("variable_instance_set", { gModsButtonRef, "fa_ltext", "Modding Hub" });
+    gStartupPending = true;
     
     return YYTK_OK; // Successful PluginEntry.
 }
