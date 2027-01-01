@@ -21,6 +21,7 @@
 
 #define BUTTON_PRESS_EVENT "gml_Object_o_base_button_Mouse_4"
 #define BUTTON_ALARM_EVENT "gml_Object_o_menu_button_Alarm_6"
+#define MENU_DRAW_EVENT "gml_Object_o_menu_Draw_0"
 
 double gModsButtonRef = -1.;
 std::atomic<bool> gStartupPending = false;
@@ -37,7 +38,7 @@ YYTKStatus PluginUnload()
     return YYTK_OK;
 }
 
-void OnFirstEvent()
+void OnFirstMenuDraw()
 {
     // set version to modded
     double gv = static_cast<double>(Binds::CallBuiltinA("variable_global_get", {"game_version"}));
@@ -57,9 +58,6 @@ YYTKStatus ExecuteCodeCallback(YYTKCodeEvent* codeEvent, void*)
     CCode* codeObj = std::get<CCode*>(codeEvent->Arguments());
     CInstance* selfInst = std::get<0>(codeEvent->Arguments());
     CInstance* otherInst = std::get<1>(codeEvent->Arguments());
-
-    if (gStartupPending.exchange(false))
-        OnFirstEvent();
 
     // If we have invalid data???
     if (!codeObj)
@@ -119,6 +117,9 @@ YYTKStatus ExecuteCodeCallback(YYTKCodeEvent* codeEvent, void*)
         codeEvent->Cancel(true);
         attribs.call = OriginalCall::CANCELLED;
     }
+
+    if (callOriginal && strcmp(codeObj->i_pName, MENU_DRAW_EVENT) == 0 && gStartupPending.exchange(false))
+        OnFirstMenuDraw();
    
     for (size_t i = 0; PrePostPatchCallback ThisPostPatch = GetPatchCallback(PostPatchCallbacks, i); i++)
     {
